@@ -1,0 +1,44 @@
+# Docker Compose for Ad Copy Brainstorm Panel
+# Uses hosted Neon PostgreSQL via DATABASE_URL (NO local PostgreSQL container).
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: adcopy-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      LLM_TEMPERATURE_COPYWRITER: ${LLM_TEMPERATURE_COPYWRITER:-0.9}
+      LLM_TEMPERATURE_CRITICS: ${LLM_TEMPERATURE_CRITICS:-0.2}
+      LLM_TEMPERATURE_MODERATOR: ${LLM_TEMPERATURE_MODERATOR:-0.2}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:8000}
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    container_name: adcopy-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
